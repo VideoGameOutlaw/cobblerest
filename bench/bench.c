@@ -82,15 +82,23 @@ static void ponger(void *arg)
     }
 }
 
-static void host_costs(void)
+/* Fetch the stack before passing its size: argument evaluation order is unspecified,
+ * and gcc reads the size first. */
+static void spawn(cr_task *t, const char *name, void (*fn)(void *), unsigned prio, unsigned slot)
 {
     size_t size;
+    void *stack = sc_stack(slot, &size);
+    cr_task_create(t, name, fn, NULL, prio, stack, size);
+}
+
+static void host_costs(void)
+{
     cr_config cfg;
     cr_config_default(&cfg);
 
     cr_kernel_init(&cfg);
-    cr_task_create(&tcb[0], "y0", yielder, NULL, 5, sc_stack(0, &size), size);
-    cr_task_create(&tcb[1], "y1", yielder, NULL, 5, sc_stack(1, &size), size);
+    spawn(&tcb[0], "y0", yielder, 5, 0);
+    spawn(&tcb[1], "y1", yielder, 5, 1);
     double t0 = now_ns();
     cr_sim_run(1);
     double t1 = now_ns();
@@ -102,14 +110,14 @@ static void host_costs(void)
     cr_mutex_init(&mtx, "m", CR_MUTEX_INHERIT, 0);
     cr_queue_init(&q, "q", qbuf, sizeof(uint32_t), 8);
     cr_event_init(&ev, "e");
-    cr_task_create(&tcb[0], "ops", ops, NULL, 5, sc_stack(0, &size), size);
+    spawn(&tcb[0], "ops", ops, 5, 0);
     cr_sim_run(1);
 
     cr_kernel_init(&cfg);
     cr_sem_init(&ping, "ping", 0, 1);
     cr_sem_init(&pong, "pong", 0, 1);
-    cr_task_create(&tcb[0], "pinger", pinger, NULL, 5, sc_stack(0, &size), size);
-    cr_task_create(&tcb[1], "ponger", ponger, NULL, 4, sc_stack(1, &size), size);
+    spawn(&tcb[0], "pinger", pinger, 5, 0);
+    spawn(&tcb[1], "ponger", ponger, 4, 1);
     cr_sim_run(1);
 
     printf("## Host port costs (%s, %u iterations, wall clock)\n\n", cr_sim_switch_method(), iterations);
