@@ -168,8 +168,8 @@ void sc_analyse(const sc_scenario *sc, sc_rta *out)
             if (j != i && sc->tasks[j].prio <= sc->tasks[i].prio && (!out[j].periodic || out[j].self_suspends))
                 out[i].applicable = 0;
     }
-    rta_task tasks[SC_MAX_TASKS];
-    uint64_t R[SC_MAX_TASKS];
+    rta_task tasks[SC_MAX_TASKS] = {0};
+    uint64_t R[SC_MAX_TASKS] = {0};
     unsigned map[SC_MAX_TASKS], n = 0;
     for (unsigned i = 0; i < sc->ntasks; i++)
         if (out[i].periodic) {

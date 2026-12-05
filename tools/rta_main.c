@@ -67,7 +67,7 @@ int main(int argc, char **argv)
         if (!rta[i].periodic)
             continue;
         const rta_task *t = &rta[i].task;
-        char b[16], r[16];
+        char b[24], r[24];
         if (t->B == RTA_UNBOUNDED)
             snprintf(b, sizeof b, "inf");
         else

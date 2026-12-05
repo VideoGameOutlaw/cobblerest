@@ -313,7 +313,7 @@ static struct {
     cr_queue queue[SC_MAX_OBJS];
     cr_event event[SC_MAX_OBJS];
     uint32_t qbuf[SC_MAX_OBJS][64];
-    cr_rng rng[SC_MAX_TASKS];
+    cr_rng rng[SC_MAX_TASKS + 1]; /* the last slot belongs to interrupts */
     uint32_t irq_value;
 } R;
 
