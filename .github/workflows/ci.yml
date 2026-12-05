@@ -1,0 +1,81 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, cc: gcc, ucontext: "0" }
+          - { os: ubuntu-24.04, cc: clang, ucontext: "0" }
+          - { os: ubuntu-24.04, cc: gcc, ucontext: "1" }
+          - { os: macos-15, cc: clang, ucontext: "0" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: every source file compiles alone
+        run: |
+          for f in src/*.c src/sim/*.c tools/*.c tests/*.c bench/*.c; do
+            ${{ matrix.cc }} -std=c11 -Wall -Wextra -Werror -ffp-contract=off -fsyntax-only -Iinclude -Isrc -Isrc/sim "$f"
+          done
+      - name: cmake build and tests
+        run: |
+          cmake -S . -B build -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCOBBLEREST_UCONTEXT=$([ "${{ matrix.ucontext }}" = 1 ] && echo ON || echo OFF)
+          cmake --build build -j 3
+          build/cobblerest-tests .
+      - name: POSIX sh build, with and without arguments
+        run: |
+          CC=${{ matrix.cc }} COBBLEREST_UCONTEXT=${{ matrix.ucontext }} sh scripts/build.sh /tmp/cr-sh
+          (cd /tmp && CC=${{ matrix.cc }} sh "$GITHUB_WORKSPACE/scripts/build.sh")
+          /tmp/cr-sh/cobblerest-tests .
+      - name: command-line tools
+        run: |
+          build/cobblerest-sim examples/pathfinder.cfg --seed 1 --trace /tmp/pf.json
+          build/cobblerest-sim examples/pathfinder.cfg --protocol inherit
+          build/cobblerest-rta examples/rm-ceiling.cfg
+          build/cobblerest-bench --quick
+  sanitizers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, cc: clang }
+          - { os: ubuntu-24.04, cc: gcc }
+          - { os: macos-15, cc: clang }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: ASan and UBSan
+        run: |
+          CC=${{ matrix.cc }} CFLAGS="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer" sh scripts/build.sh /tmp/cr-san
+          /tmp/cr-san/cobblerest-tests .
+          for f in examples/*.cfg; do /tmp/cr-san/cobblerest-sim "$f" --seed 5 > /dev/null; done
+  planted:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/planted_bugs.sh
+  cortex-m:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - run: sh scripts/build_cortex_m.sh /tmp/cr-cm
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: traces on the page match the simulator
+        run: |
+          sh scripts/build.sh build
+          cp web/data/traces.js /tmp/committed.js
+          sh scripts/record_web.sh build/cobblerest-sim
+          sed 's/"switch_method":"[^"]*"//' /tmp/committed.js > /tmp/a.js
+          sed 's/"switch_method":"[^"]*"//' web/data/traces.js > /tmp/b.js
+          cmp /tmp/a.js /tmp/b.js
+      - run: |
+          npm install --no-save playwright@1.65.0
+          npx playwright install --with-deps chromium
+          node tests/web_check.mjs

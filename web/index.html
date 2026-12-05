@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cobblerest: a small real-time kernel, replayed</title>
+<meta name="description" content="Traces recorded by the Cobblerest kernel simulator: Gantt charts, the Mars Pathfinder priority inversion, and response-time analysis compared with simulation.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Cobblerest</h1>
+  <p>A small fixed-priority real-time kernel in C11. Every chart on this page replays a trace that the kernel's host port recorded while running a scenario on simulated time.</p>
+  <p class="links"><a href="https://github.com/VideoGameOutlaw/cobblerest">Source on GitHub</a></p>
+</header>
+<main>
+  <section>
+    <h2>Trace viewer</h2>
+    <div class="controls">
+      <label>Scenario <select id="scenario"></select></label>
+      <label>Window <select id="window">
+        <option value="0">whole run</option>
+        <option value="100">100 ticks</option>
+        <option value="40">40 ticks</option>
+      </select></label>
+      <label class="grow">Start tick <input id="start" type="range" min="0" max="0" value="0"></label>
+    </div>
+    <p id="summary" class="note"></p>
+    <canvas id="gantt" class="chart" aria-label="Gantt chart of the selected trace"></canvas>
+    <div class="legend" aria-hidden="true">
+      <span><i class="sw run"></i>running</span>
+      <span><i class="sw boost"></i>running at a raised priority</span>
+      <span><i class="sw held"></i>holding a mutex</span>
+      <span><i class="sw ready"></i>ready, preempted</span>
+      <span><i class="sw blocked"></i>waiting on a mutex, semaphore, queue or event</span>
+      <span><i class="sw miss"></i>deadline miss</span>
+    </div>
+  </section>
+  <section>
+    <h2>Mars Pathfinder, with and without inheritance</h2>
+    <p class="lede">The bus task bc_dist (top row) waits for a mutex held by the low-priority asi_met, which the long comms task keeps preempting. With priority inheritance asi_met runs at bc_dist's priority until it lets go.</p>
+    <div class="pair">
+      <figure><figcaption id="cap-none"></figcaption><canvas id="pf-none" class="chart small" aria-label="Pathfinder without a protocol"></canvas></figure>
+      <figure><figcaption id="cap-inherit"></figcaption><canvas id="pf-inherit" class="chart small" aria-label="Pathfinder with priority inheritance"></canvas></figure>
+    </div>
+  </section>
+  <section>
+    <h2>Response-time analysis</h2>
+    <p class="lede">Worst-case response times predicted by the Joseph and Pandya iteration with blocking terms (R), next to the worst response seen in the selected trace, in ticks. "n/a" marks tasks the analysis does not cover.</p>
+    <table id="rta">
+      <thead><tr><th>task</th><th>C</th><th>T</th><th>B</th><th title="predicted worst-case response">R</th><th title="worst observed response">seen</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <canvas id="rta-chart" class="chart small" aria-label="Predicted against observed response times"></canvas>
+  </section>
+</main>
+<script src="data/traces.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
